@@ -1,0 +1,21 @@
+﻿services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - GEMINI_API_KEY=
+      - PYTHONPATH=/app
+    volumes:
+      - ./audit.db:/app/audit.db
+
+  ui:
+    build: .
+    command: streamlit run src/ui/app.py --server.port=8501 --server.address=0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://api:8000
+      - PYTHONPATH=/app
+    depends_on:
+      - api
