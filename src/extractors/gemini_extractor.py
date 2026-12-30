@@ -16,7 +16,7 @@ def extract_case(case_dir: Path, case_id: str, threshold: float = CONFIDENCE_THR
 
     client = genai.Client(api_key=api_key)
     contents: list = [
-        f"Extract loan verification fields for {case_id} into the requested JSON schema. "
+        f"Extract loan verification fields for {case_id} into the requested JSON schema. ALWAYS extract applicant_name and dob strictly from id_proof.txt (never from bank_statement.txt or salary slips, even if they disagree). "
         "Include confidence (0.0-1.0), source_doc, page (1-based), and raw_snippet for every field. "
         "Lower confidence when text is blurry, rotated, or ambiguous."
     ]
@@ -63,4 +63,5 @@ def extract_case(case_dir: Path, case_id: str, threshold: float = CONFIDENCE_THR
         extraction.review_reasons = reasons
 
     return extraction
+
 
