@@ -1,49 +1,55 @@
-﻿import json
-import os
-from pathlib import Path
+﻿import os
 import httpx
-import streamlit as st
+from src.services.verifier import (
+    list_audit_local,
+    record_audit_local,
+    verify_case_local,
+)
 
-API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
-CASES_ROOT = Path("data/synthetic/cases")
+API_URL = os.getenv("API_URL", "").rstrip("/")
 
-st.set_page_config(page_title="Loan Document Verifier - Underwriter", layout="wide")
-st.title("AI Loan Document Verifier (Human-in-the-Loop)")
-st.caption("Advisory only: flags mismatches with evidence. Never approves or rejects applications.")
 
-case_ids = sorted(p.name for p in CASES_ROOT.iterdir() if p.is_dir()) if CASES_ROOT.exists() else ["CASE-001"]
-case_id = st.selectbox("Select synthetic case", case_ids)
-use_llm = st.checkbox("Use LLM explanations (evidence-grounded)", value=True)
+def run_verify(case_id: str, use_llm_explanations: bool = True) -> tuple[dict, str]:
+    if API_URL:
+        try:
+            resp = httpx.post(
+                f"{API_URL}/verify/{case_id}",
+                params={"use_llm_explanations": use_llm_explanations},
+                timeout=30.0,
+            )
+            resp.raise_for_status()
+            return resp.json(), f"FastAPI ({API_URL})"
+        except httpx.HTTPError:
+            pass
+    return verify_case_local(case_id, use_llm_explanations=use_llm_explanations), "In-process (no wake-up)"
 
-if st.button("Run Verification"):
-    with httpx.Client(timeout=60.0) as client:
-        resp = client.post(f"{API_URL}/verify/{case_id}", params={"use_llm_explanations": use_llm})
-        resp.raise_for_status()
-        st.session_state["verify_result"] = resp.json()
 
-result = st.session_state.get("verify_result")
-if result and result.get("case_id") == case_id:
-    st.write(f"**Needs human review:** {result['needs_human_review']} | **Flags:** {result['flag_count']}")
-    for r in result.get("review_reasons", []):
-        st.warning(r)
+def save_audit(case_id: str, rule_id: str, decision: str, reviewer_note: str) -> dict:
+    if API_URL:
+        try:
+            resp = httpx.post(
+                f"{API_URL}/audit",
+                json={
+                    "case_id": case_id,
+                    "rule_id": rule_id,
+                    "decision": decision,
+                    "reviewer_note": reviewer_note,
+                },
+                timeout=15.0,
+            )
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.HTTPError:
+            pass
+    return record_audit_local(case_id, rule_id, decision, reviewer_note)
 
-    for idx, flag in enumerate(result.get("flags", [])):
-        st.subheader(f"{flag['rule_id']} ({flag['severity']})")
-        st.write(flag["explanation"])
-        st.code(json.dumps(flag["evidence"], indent=2), language="json")
 
-        decision = st.selectbox("Decision", ["ACCEPT_FLAG", "OVERRIDE_FLAG"], key=f"dec_{case_id}_{idx}")
-        note = st.text_input("Reviewer note", key=f"note_{case_id}_{idx}")
-        if st.button("Save Audit Decision", key=f"save_{case_id}_{idx}"):
-            with httpx.Client(timeout=15.0) as client:
-                r = client.post(
-                    f"{API_URL}/audit",
-                    json={"case_id": case_id, "rule_id": flag["rule_id"], "decision": decision, "reviewer_note": note or "Reviewed"},
-                )
-                r.raise_for_status()
-                st.success(f"Saved audit #{r.json()['id']}")
-
-if st.button("Load Audit History"):
-    with httpx.Client(timeout=15.0) as client:
-        hist = client.get(f"{API_URL}/audit/{case_id}").json()
-    st.json(hist)
+def load_audit(case_id: str) -> dict:
+    if API_URL:
+        try:
+            resp = httpx.get(f"{API_URL}/audit/{case_id}", timeout=15.0)
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.HTTPError:
+            pass
+    return list_audit_local(case_id)
