@@ -1,0 +1,5 @@
+﻿DOC: SLIP
+EMPLOYEE: Arjun Mehta
+EMPLOYER: Bharat FinCorp
+MONTH: 2026-11
+NET_PAY: 92000

@@ -1,0 +1,5 @@
+﻿DOC: SLIP
+EMPLOYEE: Priya Nair
+EMPLOYER: Acme Tech Pvt Ltd
+MONTH: 2026-11
+NET_PAY: 85000

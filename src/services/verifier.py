@@ -5,13 +5,42 @@ from src.explain.explainer import explain_flag
 from src.extractors.gemini_extractor import extract_case
 from src.rules.checks import run_all_rules
 
-DB_PATH = Path("audit.db")
-CASES_ROOT = Path("data/synthetic/cases")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DB_PATH = REPO_ROOT / "audit.db"
+CANDIDATE_CASE_ROOTS = (
+    REPO_ROOT / "data" / "demo_cases",
+    REPO_ROOT / "data" / "synthetic" / "cases",
+    Path("data/demo_cases"),
+    Path("data/synthetic/cases"),
+)
 VALID_DECISIONS = {"ACCEPT_FLAG", "OVERRIDE_FLAG"}
 
 
+def resolve_cases_root(cases_root: Path | None = None) -> Path:
+    if cases_root is not None:
+        p = Path(cases_root)
+        return p if p.is_absolute() else (REPO_ROOT / p)
+
+    for candidate in CANDIDATE_CASE_ROOTS:
+        if candidate.exists() and any(d.is_dir() for d in candidate.iterdir()):
+            return candidate
+    return CANDIDATE_CASE_ROOTS[0]
+
+
+CASES_ROOT = resolve_cases_root()
+
+
+def list_case_ids(cases_root: Path | None = None) -> list[str]:
+    root = resolve_cases_root(cases_root)
+    if not root.exists():
+        return []
+    return sorted(p.name for p in root.iterdir() if p.is_dir())
+
+
 def init_db(db_path: Path = DB_PATH) -> None:
-    with sqlite3.connect(db_path) as conn:
+    db_file = Path(db_path)
+    db_file.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db_file) as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS audit_decisions (
@@ -29,11 +58,12 @@ def init_db(db_path: Path = DB_PATH) -> None:
 def verify_case_local(
     case_id: str,
     use_llm_explanations: bool = True,
-    cases_root: Path = CASES_ROOT,
+    cases_root: Path | None = None,
 ) -> dict:
-    case_dir = cases_root / case_id
+    root = resolve_cases_root(cases_root)
+    case_dir = root / case_id
     if not case_dir.exists():
-        raise FileNotFoundError(f"Case {case_id} not found.")
+        raise FileNotFoundError(f"Case {case_id} not found under {root}.")
 
     extraction = extract_case(case_dir, case_id)
     flags = run_all_rules(extraction)
@@ -41,6 +71,7 @@ def verify_case_local(
 
     return {
         "case_id": case_id,
+        "cases_root": str(root),
         "decision_policy": "HUMAN_REVIEW_ONLY_NO_AUTO_APPROVAL",
         "needs_human_review": extraction.needs_human_review,
         "review_reasons": extraction.review_reasons,

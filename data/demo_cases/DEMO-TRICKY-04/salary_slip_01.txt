@@ -1,0 +1,5 @@
+﻿DOC: SLIP
+EMPLOYEE: Kavita Sharma
+EMPLOYER: Orbit Systems
+MONTH: 2026-11
+NET_PAY: 78000

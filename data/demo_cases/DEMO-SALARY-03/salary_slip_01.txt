@@ -1,0 +1,5 @@
+﻿DOC: SLIP
+EMPLOYEE: Rohan Verma
+EMPLOYER: Northstar Labs
+MONTH: 2026-11
+NET_PAY: 95000

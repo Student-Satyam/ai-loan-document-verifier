@@ -3,5 +3,9 @@
 .pytest_cache/
 .env
 .venv/
-data/synthetic/
+
 *.db
+
+
+data/synthetic/
+!data/demo_cases/
