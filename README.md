@@ -1,5 +1,4 @@
-﻿PowerShell
-@"
+﻿
 # AI Loan Document Verifier
 
 An end-to-end, **human-in-the-loop** loan document verification system built with **Python 3.13**, **Gemini API**, **deterministic Python rules**, **FastAPI**, **Streamlit**, **SQLite**, **Docker Compose**, and **GitHub Actions CI**.
